@@ -48,7 +48,7 @@ export default function ResponsesGrid({
                 size: 52,
                 sortable: false,
                 getValue: (_row, idx) => (page - 1) * 200 + idx + 1,
-                render: (val) => <span className="text-[11px] text-[#737373]">{val}</span>,
+                render: (val) => <span className="text-[11px] tabular-nums text-[#525252]">{val}</span>,
             },
             {
                 id: 'submittedAt',
@@ -66,15 +66,15 @@ export default function ResponsesGrid({
             },
             {
                 id: 'mode',
-                header: 'Mode',
-                size: 80,
+                header: 'Security',
+                size: 100,
                 sortable: false,
                 getValue: (row) => row.mode,
                 render: (val) => (
-                    <span className={`inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.8px] ${val === 'encrypted' ? 'text-[#4a4a4a]' : 'text-[#737373]'}`}>
+                    <span className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.8px] ${val === 'encrypted' ? 'text-[#1a1a1a]' : 'text-[#525252]'}`}>
                         {val === 'encrypted'
-                            ? <><Lock className="h-2.5 w-2.5" />Enc</>
-                            : <><Globe className="h-2.5 w-2.5" />Plain</>}
+                            ? <><Lock className="h-2.5 w-2.5" />Encrypted</>
+                            : <><Globe className="h-2.5 w-2.5" />Standard</>}
                     </span>
                 ),
             },
@@ -92,7 +92,7 @@ export default function ResponsesGrid({
                 return String(val);
             },
             render: (val) => {
-                if (!val) return <span className="text-[#c0c0c0]">—</span>;
+                if (!val) return <span className="text-[#525252]">—</span>;
                 return (
                     <span className="block max-w-full truncate text-[13px]" title={val}>
                         {val}
@@ -168,7 +168,7 @@ export default function ResponsesGrid({
             {/* Toolbar */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div>
-                    <div className="font-crimson text-[24px] italic leading-none">Submissions</div>
+                    <div className="font-crimson text-[24px] italic leading-none">Responses</div>
                     <div className="mt-1 text-[9px] uppercase tracking-[1px] text-[#4a4a4a]">
                         {total} total
                         {globalFilter ? ` · ${filteredCount} matching "${globalFilter}"` : ''}
@@ -177,20 +177,25 @@ export default function ResponsesGrid({
                 </div>
 
                 {/* Global search */}
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#737373]" />
+                <div className="relative w-full sm:w-60">
+                    <label htmlFor="responses-filter-input" className="sr-only">
+                        Filter responses
+                    </label>
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#4a4a4a]" />
                     <input
-                        type="text"
+                        id="responses-filter-input"
+                        type="search"
                         value={globalFilter}
                         onChange={e => setGlobalFilter(e.target.value)}
                         placeholder="Filter this page..."
-                        className="h-9 w-60 border border-[#1a1a1a] bg-transparent pl-9 pr-9 text-[12px] outline-none placeholder:text-[#aaa]"
+                        className="h-9 w-full border border-[#1a1a1a] bg-white pl-9 pr-9 text-[12px] text-[#1a1a1a] placeholder:text-[#525252] focus-visible:ring-2 focus-visible:ring-[#1a1a1a] focus-visible:outline-none"
                     />
                     {globalFilter && (
                         <button
                             type="button"
                             onClick={() => setGlobalFilter('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#737373] hover:text-[#1a1a1a]"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4a4a4a] hover:text-[#1a1a1a]"
+                            aria-label="Clear filter query"
                         >
                             <X className="h-3.5 w-3.5" />
                         </button>
@@ -208,9 +213,9 @@ export default function ResponsesGrid({
             {/* Empty state */}
             {!loading && responses.length === 0 && (
                 <div className="flex-1 border border-[#1a1a1a] bg-white flex flex-col items-center justify-center py-20 text-center">
-                    <div className="font-crimson text-[24px] italic">No submissions yet</div>
+                    <div className="font-crimson text-[24px] italic">No responses yet</div>
                     <p className="mt-3 text-[11px] uppercase tracking-[1px] text-[#4a4a4a]">
-                        Share the form link to start collecting responses.
+                        Share this link to start collecting responses.
                     </p>
                     <code className="mt-4 border border-[#1a1a1a]/20 bg-[#f5f5f0] px-4 py-2 text-[11px] break-all">
                         {window.location.origin}/share/{formId}
@@ -306,16 +311,16 @@ export default function ResponsesGrid({
                                     type="button"
                                     disabled={page <= 1}
                                     onClick={() => onPageChange(page - 1)}
-                                    className="border border-[#1a1a1a] px-4 py-2 disabled:opacity-30 hover:bg-[#1a1a1a]/5 transition-colors"
+                                    className="border border-[#1a1a1a] px-4 py-2 disabled:opacity-30 hover:bg-[#1a1a1a]/5 transition-colors focus-visible:ring-2 focus-visible:ring-[#1a1a1a]"
                                 >
                                     ← Prev
                                 </button>
-                                <span className="px-3 text-[#4a4a4a]">{page} / {totalPages}</span>
+                                <span className="px-3 text-[#4a4a4a] tabular-nums">{page} / {totalPages}</span>
                                 <button
                                     type="button"
                                     disabled={page >= totalPages}
                                     onClick={() => onPageChange(page + 1)}
-                                    className="border border-[#1a1a1a] px-4 py-2 disabled:opacity-30 hover:bg-[#1a1a1a]/5 transition-colors"
+                                    className="border border-[#1a1a1a] px-4 py-2 disabled:opacity-30 hover:bg-[#1a1a1a]/5 transition-colors focus-visible:ring-2 focus-visible:ring-[#1a1a1a]"
                                 >
                                     Next →
                                 </button>

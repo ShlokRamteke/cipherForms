@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import instance from '../axios';
+import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 
 function normalizeFormFields(formPayload) {
     const rawFields = Array.isArray(formPayload?.fields) && formPayload.fields.length > 0
@@ -25,6 +26,7 @@ const PublicForm = () => {
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [progress, setProgress] = useState(null);
+    const [errorMsg, setErrorMsg] = useState(null);
 
     useEffect(() => {
         const fetchForm = async () => {
@@ -38,8 +40,9 @@ const PublicForm = () => {
                     if (field?.key) initialData[field.key] = '';
                 });
                 setFormData(initialData);
-            } catch (error) {
-                console.error('Error loading form:', error);
+            } catch (err) {
+                console.error('Error loading form:', err);
+                setErrorMsg('Could not load this form. Please check the link or ask the owner for a new one.');
             } finally {
                 setLoading(false);
             }
@@ -49,6 +52,7 @@ const PublicForm = () => {
 
     const handleChange = (name, value) => {
         setFormData((prev) => ({ ...prev, [name]: value }));
+        if (errorMsg) setErrorMsg(null);
     };
 
     const sanitizePhoneInput = (value) => {
@@ -78,7 +82,7 @@ const PublicForm = () => {
             try {
                 return JSON.parse(rawValue);
             } catch {
-                throw new Error(`Invalid JSON for "${field?.label ?? field?.key}"`);
+                throw new Error(`Invalid JSON structure for "${field?.label ?? field?.key}"`);
             }
         }
 
@@ -157,6 +161,7 @@ const PublicForm = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        setErrorMsg(null);
         const privacyMode = form?.privacyMode ?? 'encrypted';
 
         setSubmitting(true);
@@ -172,17 +177,17 @@ const PublicForm = () => {
                 payload[key] = coerceValue(field, rawValue);
             }
 
-            setProgress('Submitting...');
+            setProgress(privacyMode === 'encrypted' ? 'Encrypting and saving your response...' : 'Saving your response...');
             await instance.post(`/api/forms/${id}/submit`, {
                 data: payload,
                 mode: privacyMode,
             });
 
             setSubmitted(true);
-        } catch (error) {
-            console.error('Submission failed:', error);
-            const message = error?.response?.data?.error || error?.message || 'Failed to submit form. Please try again.';
-            alert(message);
+        } catch (err) {
+            console.error('Submission failed:', err);
+            const message = err?.response?.data?.error || err?.message || 'Failed to submit form. Please try again.';
+            setErrorMsg(message);
         } finally {
             setSubmitting(false);
             setProgress(null);
@@ -191,161 +196,203 @@ const PublicForm = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#1a1a1a] text-[#f5f5f0]">
-                <div className="h-12 w-12 border border-[#f5f5f0] mb-4"></div>
-                <p className="text-sm uppercase tracking-[2px] text-[#f5f5f0]">Initializing Secure Environment...</p>
+            <div className="dark-surface min-h-screen flex flex-col items-center justify-center p-4 bg-[#1a1a1a] text-[#f5f5f0]">
+                <div className="h-12 w-12 border border-[#f5f5f0] mb-4 animate-pulse"></div>
+                <p className="text-[11px] uppercase tracking-[2px] text-[#f5f5f0]">Loading form...</p>
             </div>
         );
     }
 
     if (!form) {
-        return <div className="min-h-screen flex items-center justify-center bg-[#1a1a1a] text-[#f5f5f0]">Form not found</div>;
+        return (
+            <div className="dark-surface min-h-screen flex items-center justify-center bg-[#1a1a1a] p-6 text-[#f5f5f0]">
+                <div className="border border-white/20 p-8 max-w-md w-full text-center">
+                    <h2 className="font-crimson text-2xl uppercase mb-2">Form Not Available</h2>
+                    <p className="text-sm text-[#9ca3af]">This link may be incorrect, expired, or removed by the form owner.</p>
+                </div>
+            </div>
+        );
     }
 
     const fields = normalizeFormFields(form);
+    const isEncrypted = (form?.privacyMode ?? 'encrypted') === 'encrypted';
 
     if (submitted) {
         return (
-            <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center p-6 text-[#f5f5f0]">
+            <div className="dark-surface min-h-screen bg-[#1a1a1a] flex items-center justify-center p-6 text-[#f5f5f0]">
                 <div className="border border-white/20 p-8 max-w-md w-full text-center">
-                    <h2 className="font-crimson text-3xl mb-2 uppercase">Transmission Complete</h2>
-                    <p className="text-sm uppercase tracking-[1px] text-[#64748b]">Your submission was saved securely.</p>
+                    <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-4" />
+                    <h2 className="font-crimson text-3xl mb-2 uppercase tracking-[-0.5px]">Response Submitted</h2>
+                    <p className="text-[13px] leading-6 text-[#9ca3af]">
+                        {isEncrypted
+                            ? 'Thank you. Your response has been encrypted and saved securely.'
+                            : 'Thank you. Your response has been saved.'}
+                    </p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-[#1a1a1a] text-[#f5f5f0]">
-            <div className="mx-auto max-w-[450px] px-8 py-12">
-                <div className="text-[10px] uppercase tracking-[1.2px] opacity-70">Real-time Spec</div>
-                <div className="mt-8 font-crimson text-[36px] uppercase tracking-[-1.8px]">{form.name}</div>
-                <div className="mt-3 text-[12px] uppercase tracking-[1.2px] opacity-50">Secure Transmission Port v.01</div>
+        <div className="dark-surface min-h-screen bg-[#1a1a1a] text-[#f5f5f0]">
+            <div className="mx-auto max-w-[480px] px-6 sm:px-8 py-12">
+                <div className="text-[10px] uppercase tracking-[1.2px] text-[#9ca3af]">{isEncrypted ? 'Encrypted Form' : 'Form'}</div>
+                <h1 className="mt-6 font-crimson text-[32px] sm:text-[38px] uppercase tracking-[-1.5px] leading-tight break-words">{form.name}</h1>
 
-                <form onSubmit={handleSubmit} className="mt-10 space-y-6">
-                    {(form?.privacyMode ?? 'encrypted') === 'encrypted' && (
-                        <div className="border border-white/20 p-4 text-[10px] uppercase tracking-[1px] text-[#64748b]">
-                            Encryption Active
-                            <div className="mt-2 text-[11px] tracking-[0.8px] normal-case text-[#9ca3af]">
-                                Your data is encrypted automatically and handled securely by the system.
+                {errorMsg && (
+                    <div className="mt-6 border border-red-500/60 bg-red-950/30 p-4 text-red-300 flex items-start gap-3 text-[13px]" role="alert">
+                        <AlertCircle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
+                        <div>
+                            <div className="font-semibold uppercase tracking-[0.5px] text-red-200">Please check your answers</div>
+                            <div className="mt-1 leading-5">{errorMsg}</div>
+                        </div>
+                    </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="mt-8 space-y-6" noValidate>
+                    {isEncrypted && (
+                        <div className="border border-white/20 p-4 text-[10px] uppercase tracking-[1px] text-[#9ca3af] flex items-start gap-3">
+                            <Lock className="h-4 w-4 text-[#f5f5f0] shrink-0 mt-0.5" />
+                            <div>
+                                <span className="font-semibold text-[#f5f5f0]">Encrypted submission</span>
+                                <div className="mt-1 text-[11px] tracking-[0.2px] normal-case text-[#9ca3af] leading-4">
+                                    Your answers are encrypted with AES-256-GCM before being saved.
+                                </div>
                             </div>
                         </div>
                     )}
 
-                    {fields.map((field, idx) => (
-                        <div key={idx}>
-                            {String(field.type ?? '').toLowerCase() === 'section' ? (
-                                <div className="border-t border-white/20 pt-4">
-                                    <div className="font-crimson text-[16px] uppercase">{field.label ?? 'Section'}</div>
+                    {fields.map((field, idx) => {
+                        const fieldId = `field-input-${field.key || idx}`;
+                        const isSection = String(field.type ?? '').toLowerCase() === 'section';
+
+                        if (isSection) {
+                            return (
+                                <div key={idx} className="border-t border-white/20 pt-6 mt-8">
+                                    <div className="font-crimson text-[20px] uppercase">{field.label ?? 'Section'}</div>
                                     {field.description ? (
-                                        <div className="text-[11px] text-[#64748b]">{field.description}</div>
+                                        <div className="mt-1 text-[12px] text-[#9ca3af]">{field.description}</div>
                                     ) : null}
                                 </div>
-                            ) : (
-                                <>
-                                    <div className="text-[11px] uppercase tracking-[1.1px] text-[#64748b]">
-                                        {String(idx + 1).padStart(2, '0')}. {field.label}{field.required ? ' *' : ''}
-                                    </div>
-                                    <div className="mt-3 border border-white/20 p-4">
-                                        {String(field.type ?? '').toLowerCase() === 'boolean' ? (
-                                            <label className="inline-flex items-center gap-3 text-[14px]">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={Boolean(formData[field.key])}
-                                                    onChange={(e) => handleChange(field.key, e.target.checked)}
-                                                    className="h-3 w-3"
-                                                />
-                                                {field.label ?? field.key}
-                                            </label>
-                                        ) : (String(field.type ?? '').toLowerCase() === 'category' || String(field.type ?? '').toLowerCase() === 'enum') ? (
-                                            <select
-                                                required={Boolean(field.required)}
-                                                value={formData[field.key]}
-                                                onChange={(e) => handleChange(field.key, e.target.value)}
-                                                className="w-full bg-transparent text-[14px] outline-none"
-                                            >
-                                                <option value="">Select...</option>
-                                                {(field?.config?.options || []).map((opt) => (
-                                                    <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
-                                                ))}
-                                            </select>
-                                        ) : (String(field.type ?? '').toLowerCase() === 'textarea') ? (
-                                            <textarea
-                                                required={Boolean(field.required)}
-                                                minLength={field?.config?.validation?.minLength !== undefined ? Number(field.config.validation.minLength) : undefined}
-                                                maxLength={field?.config?.validation?.maxLength !== undefined ? Number(field.config.validation.maxLength) : undefined}
-                                                pattern={field?.config?.validation?.pattern || undefined}
-                                                value={formData[field.key]}
-                                                onChange={(e) => handleChange(field.key, e.target.value)}
-                                                className="w-full bg-transparent text-[14px] outline-none"
-                                                placeholder="Entry point..."
-                                                rows={3}
-                                            />
-                                        ) : (
+                            );
+                        }
+
+                        return (
+                            <div key={idx} className="space-y-2">
+                                <label
+                                    htmlFor={fieldId}
+                                    className="block text-[11px] uppercase tracking-[1.1px] text-[#9ca3af]"
+                                >
+                                    {String(idx + 1).padStart(2, '0')}. {field.label}{field.required ? ' *' : ''}
+                                </label>
+
+                                <div className="border border-white/20 p-3.5 bg-black/20 focus-within:border-white transition-colors">
+                                    {String(field.type ?? '').toLowerCase() === 'boolean' ? (
+                                        <label htmlFor={fieldId} className="inline-flex items-center gap-3 text-[15px] cursor-pointer">
                                             <input
-                                                type={String(field.type ?? '').toLowerCase() === 'number'
-                                                    ? 'number'
-                                                    : String(field.type ?? '').toLowerCase() === 'date'
-                                                        ? 'date'
-                                                        : String(field.type ?? '').toLowerCase() === 'email'
-                                                            ? 'email'
-                                                            : String(field.type ?? '').toLowerCase() === 'tel'
-                                                                ? 'tel'
-                                                                : 'text'}
-                                                required={Boolean(field.required)}
-                                                min={String(field.type ?? '').toLowerCase() === 'number' || String(field.type ?? '').toLowerCase() === 'date'
-                                                    ? field?.config?.validation?.min
-                                                    : undefined}
-                                                max={String(field.type ?? '').toLowerCase() === 'number' || String(field.type ?? '').toLowerCase() === 'date'
-                                                    ? field?.config?.validation?.max
-                                                    : undefined}
-                                                minLength={field?.config?.validation?.minLength !== undefined ? Number(field.config.validation.minLength) : undefined}
-                                                maxLength={String(field.type ?? '').toLowerCase() === 'tel'
-                                                    ? 20
-                                                    : field?.config?.validation?.maxLength !== undefined
-                                                        ? Number(field.config.validation.maxLength)
-                                                        : undefined}
-                                                pattern={String(field.type ?? '').toLowerCase() === 'tel'
-                                                    ? '^\\+?[0-9\\s()-]{7,20}$'
-                                                    : String(field.type ?? '').toLowerCase() === 'email'
-                                                        ? '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'
-                                                    : field?.config?.validation?.pattern || undefined}
-                                                inputMode={String(field.type ?? '').toLowerCase() === 'tel' ? 'tel' : undefined}
-                                                title={String(field.type ?? '').toLowerCase() === 'tel'
-                                                    ? 'Enter a valid phone number'
-                                                    : String(field.type ?? '').toLowerCase() === 'email'
-                                                        ? 'Enter a valid email address'
-                                                        : undefined}
-                                                value={formData[field.key]}
-                                                onChange={(e) => {
-                                                    const fieldType = String(field.type ?? '').toLowerCase();
-                                                    if (fieldType === 'tel') {
-                                                        handleChange(field.key, sanitizePhoneInput(e.target.value));
-                                                        return;
-                                                    }
-                                                    handleChange(field.key, e.target.value);
-                                                }}
-                                                className="w-full bg-transparent text-[14px] outline-none"
-                                                placeholder="Entry point..."
+                                                id={fieldId}
+                                                type="checkbox"
+                                                checked={Boolean(formData[field.key])}
+                                                onChange={(e) => handleChange(field.key, e.target.checked)}
+                                                className="h-4 w-4 bg-transparent border-white/30 text-[#1a1a1a] focus-visible:ring-1 focus-visible:ring-[#f5f5f0]"
+                                                aria-required={field.required}
                                             />
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    ))}
+                                            <span className="text-[#f5f5f0]">Yes</span>
+                                        </label>
+                                    ) : (String(field.type ?? '').toLowerCase() === 'category' || String(field.type ?? '').toLowerCase() === 'enum') ? (
+                                        <select
+                                            id={fieldId}
+                                            required={Boolean(field.required)}
+                                            aria-required={field.required}
+                                            value={formData[field.key]}
+                                            onChange={(e) => handleChange(field.key, e.target.value)}
+                                            className="w-full bg-transparent text-[16px] text-[#f5f5f0] outline-none cursor-pointer"
+                                        >
+                                            <option value="" className="bg-[#1a1a1a] text-[#f5f5f0]">Select option...</option>
+                                            {(field?.config?.options || []).map((opt) => (
+                                                <option key={String(opt)} value={String(opt)} className="bg-[#1a1a1a] text-[#f5f5f0]">{String(opt)}</option>
+                                            ))}
+                                        </select>
+                                    ) : (String(field.type ?? '').toLowerCase() === 'textarea') ? (
+                                        <textarea
+                                            id={fieldId}
+                                            required={Boolean(field.required)}
+                                            aria-required={field.required}
+                                            minLength={field?.config?.validation?.minLength !== undefined ? Number(field.config.validation.minLength) : undefined}
+                                            maxLength={field?.config?.validation?.maxLength !== undefined ? Number(field.config.validation.maxLength) : undefined}
+                                            pattern={field?.config?.validation?.pattern || undefined}
+                                            value={formData[field.key]}
+                                            onChange={(e) => handleChange(field.key, e.target.value)}
+                                            className="w-full bg-transparent text-[16px] text-[#f5f5f0] outline-none placeholder:text-[#9ca3af] resize-y"
+                                            placeholder="Enter response..."
+                                            rows={3}
+                                        />
+                                    ) : (
+                                        <input
+                                            id={fieldId}
+                                            type={String(field.type ?? '').toLowerCase() === 'number'
+                                                ? 'number'
+                                                : String(field.type ?? '').toLowerCase() === 'date'
+                                                    ? 'date'
+                                                    : String(field.type ?? '').toLowerCase() === 'email'
+                                                        ? 'email'
+                                                        : String(field.type ?? '').toLowerCase() === 'tel'
+                                                            ? 'tel'
+                                                            : 'text'}
+                                            required={Boolean(field.required)}
+                                            aria-required={field.required}
+                                            min={String(field.type ?? '').toLowerCase() === 'number' || String(field.type ?? '').toLowerCase() === 'date'
+                                                ? field?.config?.validation?.min
+                                                : undefined}
+                                            max={String(field.type ?? '').toLowerCase() === 'number' || String(field.type ?? '').toLowerCase() === 'date'
+                                                ? field?.config?.validation?.max
+                                                : undefined}
+                                            minLength={field?.config?.validation?.minLength !== undefined ? Number(field.config.validation.minLength) : undefined}
+                                            maxLength={String(field.type ?? '').toLowerCase() === 'tel'
+                                                ? 20
+                                                : field?.config?.validation?.maxLength !== undefined
+                                                    ? Number(field.config.validation.maxLength)
+                                                    : undefined}
+                                            pattern={String(field.type ?? '').toLowerCase() === 'tel'
+                                                ? '^\\+?[0-9\\s()-]{7,20}$'
+                                                : String(field.type ?? '').toLowerCase() === 'email'
+                                                    ? '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'
+                                                : field?.config?.validation?.pattern || undefined}
+                                            inputMode={String(field.type ?? '').toLowerCase() === 'tel' ? 'tel' : undefined}
+                                            title={String(field.type ?? '').toLowerCase() === 'tel'
+                                                ? 'Enter a valid phone number'
+                                                : String(field.type ?? '').toLowerCase() === 'email'
+                                                    ? 'Enter a valid email address'
+                                                    : undefined}
+                                            value={formData[field.key]}
+                                            onChange={(e) => {
+                                                const fieldType = String(field.type ?? '').toLowerCase();
+                                                if (fieldType === 'tel') {
+                                                    handleChange(field.key, sanitizePhoneInput(e.target.value));
+                                                    return;
+                                                }
+                                                handleChange(field.key, e.target.value);
+                                            }}
+                                            className="w-full bg-transparent text-[16px] text-[#f5f5f0] outline-none placeholder:text-[#9ca3af]"
+                                            placeholder="Enter response..."
+                                        />
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
 
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full bg-[#f5f5f0] py-4 text-[10px] uppercase tracking-[3px] text-[#1a1a1a]"
+                        className="w-full bg-[#f5f5f0] py-4 text-[11px] font-semibold uppercase tracking-[3px] text-[#1a1a1a] shadow-[1px_1px_0px_0px_white] hover:bg-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-[#f5f5f0]"
                     >
-                        {submitting ? (progress || 'Processing...') : 'Execute Transmission'}
+                        {submitting ? (progress || 'Submitting...') : 'Submit Response'}
                     </button>
                 </form>
             </div>
-            <div className="border-t border-white/20 py-4 text-center text-[8px] uppercase tracking-[0.8px] text-[#64748b]">
-                Architectural Metadata Protected by RAG.V3
+            <div className="border-t border-white/20 py-5 text-center text-[9px] uppercase tracking-[1px] text-[#9ca3af]">
+                Powered by CipherForm · Privacy-first forms
             </div>
         </div>
     );
