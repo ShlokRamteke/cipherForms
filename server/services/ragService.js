@@ -23,32 +23,47 @@ function getModelCandidates() {
     ].filter(Boolean);
 }
 
+let activeModelName = null;
+let activeModel = null;
+let activeEmbeddingModelName = process.env.GEMINI_EMBEDDING_MODEL || null;
+const embeddingCache = new Map();
+
 async function checkAvailableModels() {
     if (!apiKey) {
         console.warn("[Gemini API] No GEMINI_API_KEY set in environment.");
         return;
     }
     try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-        const data = await response.json();
-        if (data.models) {
-            const generateModels = data.models
-                .filter(m => m.supportedGenerationMethods?.includes("generateContent"))
-                .map(m => m.name.replace("models/", ""));
-            const embedModels = data.models
-                .filter(m => m.supportedGenerationMethods?.includes("embedContent"))
-                .map(m => m.name.replace("models/", ""));
-            console.log("[Gemini API] Available generateContent models:", generateModels.join(", "));
-            console.log("[Gemini API] Available embedContent models:", embedModels.join(", "));
-
-            if (embedModels.length > 0 && !activeEmbeddingModelName) {
-                // Pick text-embedding-004 if present, else first available embed model
-                const preferred = embedModels.find(m => m.includes("text-embedding-004")) || embedModels[0];
-                activeEmbeddingModelName = preferred;
-                console.log(`[Gemini API] Auto-selected fast embedding model: "${activeEmbeddingModelName}"`);
+        const models = [];
+        let pageToken = "";
+        do {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${apiKey}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+            const response = await fetch(url);
+            const data = await response.json();
+            if (data.error) {
+                console.error("[Gemini API] Error fetching models list:", data.error);
+                return;
             }
-        } else if (data.error) {
-            console.error("[Gemini API] Error fetching models list:", data.error);
+            if (Array.isArray(data.models)) models.push(...data.models);
+            pageToken = data.nextPageToken || "";
+        } while (pageToken);
+
+        const generateModels = models
+            .filter(m => m.supportedGenerationMethods?.includes("generateContent"))
+            .map(m => m.name.replace("models/", ""));
+        const embedModels = models
+            .filter(m => m.supportedGenerationMethods?.includes("embedContent"))
+            .map(m => m.name.replace("models/", ""));
+        console.log("[Gemini API] Available generateContent models:", generateModels.join(", "));
+        console.log("[Gemini API] Available embedContent models:", embedModels.join(", "));
+
+        if (embedModels.length > 0 && !activeEmbeddingModelName) {
+            const preferred =
+                embedModels.find(m => m === "gemini-embedding-001") ||
+                embedModels.find(m => m === "gemini-embedding-2") ||
+                embedModels[0];
+            activeEmbeddingModelName = preferred;
+            console.log(`[Gemini API] Auto-selected fast embedding model: "${activeEmbeddingModelName}"`);
         }
     } catch (err) {
         console.warn("[Gemini API] Could not perform model diagnostics check:", err.message);
@@ -56,11 +71,6 @@ async function checkAvailableModels() {
 }
 
 checkAvailableModels();
-
-let activeModelName = null;
-let activeModel = null;
-let activeEmbeddingModelName = process.env.GEMINI_EMBEDDING_MODEL || null;
-const embeddingCache = new Map();
 
 const generationConfig = {
     temperature: 1,
@@ -74,10 +84,8 @@ function getEmbeddingModelCandidates() {
     return [
         activeEmbeddingModelName,
         process.env.GEMINI_EMBEDDING_MODEL,
-        "text-embedding-004",
-        "models/text-embedding-004",
-        "embedding-001",
-        "models/embedding-001",
+        "gemini-embedding-001",
+        "gemini-embedding-2",
     ].filter(Boolean);
 }
 

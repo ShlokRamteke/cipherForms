@@ -25,9 +25,15 @@ pnpm-debug.log*
 # Antigravity IDE and internal artifacts
 .antigravity/
 .agents/
-# Screenshots & Local media
+
+# Screenshots, Demos & Local video production
 screenshots/
 client/public/screenshots/
+demo/
+demo_videos_final/
+cipherform-film/
+STORYLINES.md
+hyperframes.lock.json
 
 # OS and Editor files
 .DS_Store

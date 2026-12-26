@@ -7,24 +7,31 @@ import remarkGfm from 'remark-gfm';
 import Sidebar from '../components/Sidebar';
 import ResponsesGrid from '../components/ResponsesGrid';
 
+const PRIVACY_POLICY_LABELS = {
+    private: 'Private (hidden from AI)',
+    derived: 'Summary info only',
+    redacted_analyzable: 'Redacted for AI',
+    analyzable: 'Full text to AI',
+};
+
 const MessageSources = ({ citations }) => {
     if (!Array.isArray(citations) || citations.length === 0) return null;
 
     const count = citations.length;
-    const topScore = citations[0]?.score ? `${citations[0].score}% relevance` : null;
+    const topScore = citations[0]?.score ? `${citations[0].score}% match` : null;
     const recordLabels = citations
         .slice(0, 5)
         .map((src, idx) => `#${src.recordNumber || idx + 1}`)
         .join(', ');
 
     return (
-        <div className="mt-3 pt-2 border-t border-[#1a1a1a]/10 flex items-center justify-between text-[9px] uppercase tracking-[1px] text-[#737373] select-none">
+        <div className="mt-3 pt-2 border-t border-[#1a1a1a]/10 flex flex-wrap items-center justify-between gap-2 text-[9px] uppercase tracking-[1px] text-[#4a4a4a] select-none">
             <span className="flex items-center gap-1.5 font-medium">
-                <Database className="h-3 w-3 text-[#1a1a1a]" />
-                <span>Synthesized from top {count} relevant submissions ({recordLabels})</span>
+                <Database className="h-3 w-3 text-[#1a1a1a] shrink-0" />
+                <span>Based on {count} matching response{count === 1 ? '' : 's'} ({recordLabels})</span>
             </span>
             {topScore && (
-                <span className="text-[8px] tracking-[0.5px] px-1.5 py-0.5 bg-[#1a1a1a]/5 text-[#1a1a1a] border border-[#1a1a1a]/15 font-semibold">
+                <span className="text-[9px] tracking-[0.5px] px-1.5 py-0.5 bg-[#1a1a1a]/5 text-[#1a1a1a] border border-[#1a1a1a]/20 font-semibold">
                     {topScore}
                 </span>
             )}
@@ -40,7 +47,6 @@ const ChatInterface = () => {
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [clearing, setClearing] = useState(false);
-    const [citations, setCitations] = useState([]);
     const [showSchemaDrawer, setShowSchemaDrawer] = useState(false);
     const messagesEndRef = useRef(null);
 
@@ -93,7 +99,6 @@ const ChatInterface = () => {
         try {
             await instance.delete(`/api/forms/${id}/conversations`);
             setMessages([]);
-            setCitations([]);
         } catch (err) {
             console.error('Failed to clear conversation history:', err);
             alert('Failed to clear conversation history.');
@@ -128,13 +133,21 @@ const ChatInterface = () => {
         }
     }, [activeTab, fetchResponses, responsesPage]);
 
+    useEffect(() => {
+        if (!showSchemaDrawer) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setShowSchemaDrawer(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showSchemaDrawer]);
+
     const executeQuestion = async (questionText) => {
         if (!questionText || !questionText.trim() || loading) return;
 
         const question = questionText.trim();
         setInput('');
         setLoading(true);
-        setCitations([]);
 
         // Append user question and placeholder for incoming streaming assistant response
         setMessages((prev) => [
@@ -169,10 +182,10 @@ const ChatInterface = () => {
                     next[next.length - 1] = {
                         role: 'assistant',
                         content: fallbackRes.data.answer || 'No response generated.',
+                        citations: fallbackRes.data.citations || [],
                     };
                     return next;
                 });
-                setCitations(fallbackRes.data.citations || []);
                 return;
             }
 
@@ -203,7 +216,6 @@ const ChatInterface = () => {
                         const parsed = JSON.parse(dataRaw);
                         if (event === 'citations' && parsed.citations) {
                             messageCitations = parsed.citations;
-                            setCitations(parsed.citations);
                             setMessages((prev) => {
                                 const next = [...prev];
                                 next[next.length - 1] = {
@@ -284,32 +296,34 @@ const ChatInterface = () => {
 
             <main className="flex-1 flex flex-col min-w-0 min-h-0">
                 {/* Header */}
-                <header className="border-b border-[#1a1a1a] px-8 py-5 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-4">
+                <header className="border-b border-[#1a1a1a] px-6 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
+                    <div className="flex items-center gap-4 min-w-0">
                         <button
                             type="button"
                             onClick={() => navigate('/app')}
-                            className="inline-flex h-9 w-9 items-center justify-center border border-[#1a1a1a] hover:bg-[#1a1a1a] hover:text-[#f5f5f0] transition-colors"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#1a1a1a] hover:bg-[#1a1a1a] hover:text-[#f5f5f0] transition-colors"
                             aria-label="Back to dashboard"
                         >
                             <ArrowLeft className="h-4 w-4" />
                         </button>
-                        <div>
-                            <h1 className="font-crimson text-[42px] leading-none italic">{form.name}</h1>
+                        <div className="min-w-0">
+                            <h1 className="font-crimson text-[32px] sm:text-[42px] leading-none italic truncate">{form.name}</h1>
                             <p className="mt-1 text-[9px] uppercase tracking-[1px] text-[#4a4a4a]">
-                                {responseFields.length} fields · {form.responseCount ?? 0} responses · {isEncrypted ? 'encrypted' : 'plaintext'}
+                                {responseFields.length} field{responseFields.length === 1 ? '' : 's'} · {form.responseCount ?? 0} response{(form.responseCount ?? 0) === 1 ? '' : 's'} · {isEncrypted ? 'Encrypted' : 'Standard'}
                             </p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
                         <button
                             type="button"
+                            aria-expanded={showSchemaDrawer}
+                            aria-controls="fields-privacy-drawer"
                             onClick={() => setShowSchemaDrawer((prev) => !prev)}
                             className={`inline-flex items-center gap-2 border border-[#1a1a1a] px-4 py-2 text-[10px] font-semibold uppercase tracking-[2px] transition-colors ${showSchemaDrawer ? 'bg-[#1a1a1a] text-[#f5f5f0]' : 'bg-white hover:bg-[#1a1a1a]/5'}`}
-                            title="Inspect form fields and encryption schema"
+                            title="View form fields and AI privacy rules"
                         >
                             <Layers className="h-3.5 w-3.5" />
-                            Schema ({responseFields.length})
+                            Fields &amp; Privacy ({responseFields.length})
                         </button>
                         <Link
                             to={`/app/forms/${id}/edit`}
@@ -325,30 +339,34 @@ const ChatInterface = () => {
                 <div className="border-b border-[#1a1a1a] px-8 py-2 text-[9px] uppercase tracking-[1.8px] text-[#4a4a4a] flex items-center gap-3 shrink-0">
                     <Square className="h-1.5 w-1.5 fill-current" />
                     {isEncrypted
-                        ? 'Encryption protocol active — responses decrypted server-side for authorized admin view only.'
-                        : 'Plaintext protocol active: full datasets available for analysis.'}
+                        ? 'Encryption is on — private fields stay hidden from AI, and responses are decrypted only for your signed-in view.'
+                        : 'Standard storage — responses are not encrypted. Approved fields are used for AI analysis.'}
                 </div>
 
                 {/* Tab switcher */}
                 <div className="border-b border-[#1a1a1a] flex items-center justify-between shrink-0">
-                    <div className="flex">
+                    <div role="tablist" aria-label="Form view" className="flex">
                         <button
                             type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'analyse'}
                             onClick={() => setActiveTab('analyse')}
-                            className={`flex items-center gap-2 px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] border-r border-[#1a1a1a] transition-colors ${activeTab === 'analyse' ? 'bg-[#1a1a1a] text-[#f5f5f0]' : 'hover:bg-[#1a1a1a]/5'}`}
+                            className={`flex items-center gap-2 px-5 sm:px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] border-r border-[#1a1a1a] transition-colors ${activeTab === 'analyse' ? 'bg-[#1a1a1a] text-[#f5f5f0]' : 'hover:bg-[#1a1a1a]/5'}`}
                         >
                             <MessageSquare className="h-3.5 w-3.5" />
-                            Analyse
+                            Ask AI
                         </button>
                         <button
                             type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'responses'}
                             onClick={() => setActiveTab('responses')}
-                            className={`flex items-center gap-2 px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] transition-colors ${activeTab === 'responses' ? 'bg-[#1a1a1a] text-[#f5f5f0]' : 'hover:bg-[#1a1a1a]/5'}`}
+                            className={`flex items-center gap-2 px-5 sm:px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] transition-colors ${activeTab === 'responses' ? 'bg-[#1a1a1a] text-[#f5f5f0]' : 'hover:bg-[#1a1a1a]/5'}`}
                         >
                             <Table2 className="h-3.5 w-3.5" />
                             Responses
                             {responsesTotal > 0 && (
-                                <span className={`ml-1 px-1.5 py-0.5 text-[8px] ${activeTab === 'responses' ? 'bg-white/20' : 'bg-[#1a1a1a]/10'}`}>
+                                <span className={`ml-1 px-1.5 py-0.5 text-[9px] tabular-nums ${activeTab === 'responses' ? 'bg-white/20' : 'bg-[#1a1a1a]/10'}`}>
                                     {responsesTotal}
                                 </span>
                             )}
@@ -360,7 +378,7 @@ const ChatInterface = () => {
                             type="button"
                             onClick={handleClearHistory}
                             disabled={clearing || loading}
-                            className="mr-8 inline-flex items-center gap-1.5 text-[9px] uppercase tracking-[1.5px] text-[#4a4a4a] hover:text-[#1a1a1a] transition-colors disabled:opacity-40"
+                            className="mr-4 sm:mr-8 inline-flex items-center gap-1.5 text-[9px] uppercase tracking-[1.5px] text-[#4a4a4a] hover:text-[#1a1a1a] transition-colors disabled:opacity-40"
                             title="Clear conversation history"
                         >
                             <Trash2 className="h-3 w-3" />
@@ -384,9 +402,9 @@ const ChatInterface = () => {
                                                 <Sparkles className="h-4 w-4 text-[#1a1a1a] -rotate-45" />
                                             </div>
                                         </div>
-                                        <h2 className="text-[14px] uppercase tracking-[3px] font-crimson font-semibold">Conversational Form Analyst</h2>
-                                        <p className="mt-1.5 text-[10px] uppercase tracking-[1.2px] text-[#737373] max-w-[480px]">
-                                            Ask any question in natural language or pick a suggestion below to start analyzing.
+                                        <h2 className="text-[14px] uppercase tracking-[3px] font-crimson font-semibold">Ask Questions About Your Responses</h2>
+                                        <p className="mt-1.5 text-[12px] leading-5 text-[#4a4a4a] max-w-[480px]">
+                                            Type a question below or pick a starter prompt to get summaries, patterns, and cited answers.
                                         </p>
                                     </div>
                                 ) : (
@@ -402,7 +420,7 @@ const ChatInterface = () => {
                                                             <Bot className="h-4 w-4" />
                                                         </div>
                                                         <div className="max-w-[82%] border border-[#1a1a1a] bg-[#f9f9f4] px-5 py-4 text-sm text-[#4a4a4a] animate-pulse">
-                                                            Synthesizing response...
+                                                            Reading matching responses...
                                                         </div>
                                                     </div>
                                                 );
@@ -422,24 +440,24 @@ const ChatInterface = () => {
                                                                     <ReactMarkdown
                                                                         remarkPlugins={[remarkGfm]}
                                                                         components={{
-                                                                            table: ({ node, ...props }) => (
+                                                                            table: (props) => (
                                                                                 <div className="overflow-x-auto my-3 border border-[#1a1a1a] shadow-[1px_1px_0px_0px_black]">
                                                                                     <table className="w-full text-left text-xs border-collapse m-0" {...props} />
                                                                                 </div>
                                                                             ),
-                                                                            thead: ({ node, ...props }) => (
+                                                                            thead: (props) => (
                                                                                 <thead className="bg-[#1a1a1a] text-[#f5f5f0] uppercase text-[9px] tracking-[1px] font-semibold select-none" {...props} />
                                                                             ),
-                                                                            th: ({ node, ...props }) => (
+                                                                            th: (props) => (
                                                                                 <th className="py-2.5 px-3 border-r border-white/20 last:border-r-0 font-semibold bg-[#1a1a1a] text-[#f5f5f0]" {...props} />
                                                                             ),
-                                                                            tbody: ({ node, ...props }) => (
+                                                                            tbody: (props) => (
                                                                                 <tbody className="divide-y divide-[#1a1a1a]/15 bg-white [&>tr:hover]:bg-[#f9f9f4] [&>tr]:transition-colors" {...props} />
                                                                             ),
-                                                                            tr: ({ node, ...props }) => (
+                                                                            tr: (props) => (
                                                                                 <tr {...props} />
                                                                             ),
-                                                                            td: ({ node, ...props }) => (
+                                                                            td: (props) => (
                                                                                 <td className="py-2.5 px-3 border-r border-[#1a1a1a]/10 last:border-r-0 text-xs text-[#1a1a1a]" {...props} />
                                                                             ),
                                                                         }}
@@ -464,24 +482,19 @@ const ChatInterface = () => {
                                                 </div>
                                             );
                                         })}
-                                        {citations.length > 0 && (
-                                            <div className="pt-2 text-[9px] uppercase tracking-[1px] text-[#4a4a4a]">
-                                                Sources indexed: {citations.length}
-                                            </div>
-                                        )}
                                         <div ref={messagesEndRef} />
                                     </div>
                                 )}
                             </section>
 
                             {/* Chat input with docked prompt chips */}
-                            <section className="border-t border-[#1a1a1a] px-8 py-5 shrink-0 bg-[#f5f5f0]">
+                            <section className="border-t border-[#1a1a1a] px-4 sm:px-8 py-5 shrink-0 bg-[#f5f5f0]">
                                 <div className="mx-auto max-w-[920px]">
                                     {/* Prompts bar docked right above the input */}
                                     <div className="mb-3">
-                                        <div className="flex items-center gap-2 mb-1.5 text-[8px] uppercase tracking-[1.5px] text-[#737373]">
-                                            <Lightbulb className="h-3 w-3" />
-                                            <span>Suggested queries</span>
+                                        <div className="flex items-center gap-2 mb-1.5 text-[9px] uppercase tracking-[1.5px] text-[#4a4a4a] font-semibold">
+                                            <Lightbulb className="h-3 w-3 text-[#1a1a1a]" />
+                                            <span>Try asking</span>
                                         </div>
                                         <div className="flex flex-wrap gap-2">
                                             {starterPrompts.map((p, idx) => (
@@ -490,7 +503,7 @@ const ChatInterface = () => {
                                                     type="button"
                                                     disabled={loading}
                                                     onClick={() => executeQuestion(p.query)}
-                                                    className="inline-flex items-center gap-1.5 border border-[#1a1a1a]/30 bg-white px-3 py-1.5 text-[10px] font-medium text-[#1a1a1a] hover:bg-[#1a1a1a] hover:text-[#f5f5f0] transition-colors shadow-[1px_1px_0px_0px_black] disabled:opacity-40"
+                                                    className="inline-flex items-center gap-1.5 border border-[#1a1a1a]/40 bg-white px-3 py-1.5 text-[10px] font-medium text-[#1a1a1a] hover:bg-[#1a1a1a] hover:text-[#f5f5f0] transition-colors shadow-[1px_1px_0px_0px_black] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[#1a1a1a]"
                                                 >
                                                     <span>{p.label}</span>
                                                     <Send className="h-2.5 w-2.5 opacity-60" />
@@ -500,32 +513,36 @@ const ChatInterface = () => {
                                     </div>
 
                                     <form onSubmit={handleSendMessage}>
-                                        <div className="flex border border-[#1a1a1a] bg-[#1a1a1a]">
+                                        <label htmlFor="chat-input-query" className="sr-only">
+                                            Ask a question about your form responses
+                                        </label>
+                                        <div className="flex border border-[#1a1a1a] bg-[#1a1a1a] focus-within:ring-2 focus-within:ring-[#1a1a1a]">
                                             <input
+                                                id="chat-input-query"
                                                 type="text"
                                                 value={input}
                                                 onChange={(e) => setInput(e.target.value)}
                                                 placeholder="Ask a question about your form responses..."
-                                                className="h-14 flex-1 bg-transparent px-5 font-sans text-[13px] tracking-[0.2px] text-[#f5f5f0] placeholder:text-[#888888] outline-none"
+                                                className="h-14 flex-1 bg-transparent px-5 font-sans text-[16px] tracking-[0.2px] text-[#f5f5f0] placeholder:text-[#9ca3af] outline-none"
                                             />
                                             <button
                                                 type="submit"
                                                 disabled={loading || !input.trim()}
-                                                className="h-14 border-l border-[#f5f5f0] px-8 text-[10px] font-semibold uppercase tracking-[2px] text-[#f5f5f0] disabled:opacity-40"
+                                                className="h-14 border-l border-[#f5f5f0] px-6 sm:px-8 text-[10px] font-semibold uppercase tracking-[2px] text-[#f5f5f0] disabled:opacity-40 hover:bg-[#333] transition-colors focus-visible:ring-2 focus-visible:ring-[#f5f5f0]"
                                             >
-                                                {loading ? 'Running...' : (
+                                                {loading ? 'Thinking...' : (
                                                     <span className="inline-flex items-center gap-2">
-                                                        Execute <Send className="h-3.5 w-3.5" />
+                                                        Send <Send className="h-3.5 w-3.5" />
                                                     </span>
                                                 )}
                                             </button>
                                         </div>
-                                        <div className="mt-3 flex items-center justify-between text-[8px] uppercase tracking-[0.8px] text-[#737373]">
+                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9px] uppercase tracking-[0.8px] text-[#4a4a4a]">
                                             <div className="flex items-center gap-3">
-                                                <span>[01] Multi-turn memory</span>
-                                                <span>[02] Vector synthesis</span>
+                                                <span>[01] Remembers follow-up questions</span>
+                                                <span>[02] Answers cite matching responses</span>
                                             </div>
-                                            <span>Stark-OS // 2026</span>
+                                            <span>CipherForm</span>
                                         </div>
                                     </form>
                                 </div>
@@ -553,22 +570,22 @@ const ChatInterface = () => {
 
                     {/* ── FORM SCHEMA INSPECTOR DRAWER ── */}
                     {showSchemaDrawer && (
-                        <aside className="w-80 md:w-96 border-l border-[#1a1a1a] bg-[#f9f9f4] flex flex-col z-20 shrink-0 shadow-lg animate-in slide-in-from-right duration-200">
+                        <aside id="fields-privacy-drawer" aria-label="Fields and privacy" className="max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:w-full max-lg:max-w-sm lg:w-96 border-l border-[#1a1a1a] bg-[#f9f9f4] flex flex-col z-40 shrink-0 shadow-[-4px_0px_0px_0px_#1a1a1a]">
                             <div className="p-5 border-b border-[#1a1a1a] flex items-center justify-between bg-white">
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <Layers className="h-4 w-4 text-[#1a1a1a]" />
-                                        <h3 className="font-crimson text-xl font-semibold italic">Form Schema</h3>
+                                        <h3 className="font-crimson text-xl font-semibold italic">Fields &amp; Privacy</h3>
                                     </div>
-                                    <p className="mt-0.5 text-[9px] uppercase tracking-[1px] text-[#737373]">
-                                        {responseFields.length} fields · {isEncrypted ? 'encrypted intake' : 'plaintext intake'}
+                                    <p className="mt-0.5 text-[9px] uppercase tracking-[1px] text-[#4a4a4a]">
+                                        {responseFields.length} field{responseFields.length === 1 ? '' : 's'} · {isEncrypted ? 'Encrypted storage' : 'Standard storage'}
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setShowSchemaDrawer(false)}
                                     className="p-1.5 hover:bg-[#1a1a1a] hover:text-[#f5f5f0] border border-[#1a1a1a] transition-colors"
-                                    aria-label="Close schema drawer"
+                                    aria-label="Close fields and privacy panel"
                                 >
                                     <X className="h-4 w-4" />
                                 </button>
@@ -576,7 +593,7 @@ const ChatInterface = () => {
 
                             <div className="flex-1 overflow-y-auto p-5 space-y-2.5">
                                 <div className="text-[9px] uppercase tracking-[1.5px] text-[#4a4a4a] font-semibold mb-1">
-                                    Fields Specification
+                                    What AI can see per field
                                 </div>
                                 {fields.map((field, idx) => {
                                     const type = String(field?.type ?? 'text').toLowerCase();
@@ -593,13 +610,13 @@ const ChatInterface = () => {
                                                 <span className="text-[12px] font-semibold text-[#1a1a1a]">
                                                     {String(idx + 1).padStart(2, '0')}. {field.label || field.key || `Field ${idx + 1}`}
                                                 </span>
-                                                <span className="text-[8px] uppercase tracking-[1px] px-1.5 py-0.5 bg-[#1a1a1a]/5 text-[#1a1a1a] border border-[#1a1a1a]/20">
+                                                <span className="text-[9px] uppercase tracking-[1px] px-1.5 py-0.5 bg-[#1a1a1a]/5 text-[#1a1a1a] border border-[#1a1a1a]/20 shrink-0">
                                                     {type}
                                                 </span>
                                             </div>
-                                            <div className="mt-2 flex items-center justify-between text-[9px] uppercase tracking-[0.5px] text-[#737373]">
-                                                <span>{field.required ? 'Required field' : 'Optional field'}</span>
-                                                <span>{field.privacy || (isEncrypted ? 'encrypted' : 'plain')}</span>
+                                            <div className="mt-2 flex items-center justify-between text-[9px] uppercase tracking-[0.5px] text-[#4a4a4a]">
+                                                <span>{field.required ? 'Required' : 'Optional'}</span>
+                                                <span>{PRIVACY_POLICY_LABELS[field.privacy] || field.privacy || (isEncrypted ? 'Encrypted' : 'Standard')}</span>
                                             </div>
                                         </div>
                                     );

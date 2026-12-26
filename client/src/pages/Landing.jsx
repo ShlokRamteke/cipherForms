@@ -1,45 +1,34 @@
 import { Link } from "react-router-dom";
 import { useAuth0 } from "@auth0/auth0-react";
 
+const LandingAuthNavLink = () => {
+  const { isAuthenticated, isLoading } = useAuth0();
+  if (isLoading) return null;
+  return <Link to="/app">{isAuthenticated ? "Dashboard" : "Log In"}</Link>;
+};
+
 const Landing = () => {
-  let isAuthenticated = false;
-  let isLoading = false;
-
-  const auth0Configured =
-    import.meta.env.VITE_AUTH0_DOMAIN && import.meta.env.VITE_AUTH0_CLIENT_ID;
-
-  if (auth0Configured) {
-    try {
-      const auth = useAuth0();
-      isAuthenticated = auth.isAuthenticated;
-      isLoading = auth.isLoading;
-    } catch {
-      // Auth0Provider not active
-    }
-  }
+  const auth0Configured = Boolean(
+    import.meta.env.VITE_AUTH0_DOMAIN && import.meta.env.VITE_AUTH0_CLIENT_ID
+  );
 
   return (
     <div className="bg-[#f5f5f0] text-[#1a1a1a]">
-      <header className="border-b border-[#1a1a1a] px-8">
-        <div className="mx-auto flex h-20 max-w-[1400px] items-center justify-between">
+      <header className="border-b border-[#1a1a1a] px-6 sm:px-8">
+        <div className="mx-auto flex h-20 max-w-[1400px] items-center justify-between gap-4">
           <div className="font-crimson text-2xl uppercase tracking-[-0.48px]">CipherForm</div>
           <nav className="hidden items-center gap-12 text-[10px] font-semibold uppercase tracking-[2px] md:flex">
-            <a href="#product">Product</a>
-            <a href="#pillars">Pillars</a>
-            <a href="#security">Security</a>
+            <a href="#product" className="hover:underline underline-offset-4">Overview</a>
+            <a href="#pillars" className="hover:underline underline-offset-4">How It Works</a>
+            <a href="#security" className="hover:underline underline-offset-4">Security</a>
           </nav>
-          <div className="flex items-center gap-8 text-[10px] font-semibold uppercase tracking-[2px]">
-            {!isLoading && !isAuthenticated && (
-              <Link to="/app">Login</Link>
-            )}
-            {!isLoading && isAuthenticated && (
-              <Link to="/app">Dashboard</Link>
-            )}
+          <div className="flex items-center gap-5 sm:gap-8 text-[10px] font-semibold uppercase tracking-[2px]">
+            {auth0Configured ? <LandingAuthNavLink /> : <Link to="/app" className="hover:underline underline-offset-4">Log In</Link>}
             <Link
               to="/app/forms/new"
-              className="border border-[#1a1a1a] bg-[#1a1a1a] px-[33px] py-[17px] text-[12px] tracking-[1.2px] text-[#f5f5f0]"
+              className="border border-[#1a1a1a] bg-[#1a1a1a] px-5 py-3 sm:px-[33px] sm:py-[17px] text-[11px] sm:text-[12px] tracking-[1.2px] text-[#f5f5f0] hover:bg-[#333] transition-colors whitespace-nowrap"
             >
-              Build
+              Create Form
             </Link>
           </div>
         </div>
@@ -49,28 +38,28 @@ const Landing = () => {
         <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_580px]">
           <div className="max-w-[800px]">
             <div className="inline-flex border border-[#1a1a1a] px-[13px] py-[5px] text-[10px] font-semibold uppercase tracking-[1px]">
-              Protocol v4.0 Active
+              Encrypted Forms &amp; AI Analytics
             </div>
             <h1 className="font-crimson mt-8 text-[60px] leading-[60px] tracking-[-1.8px] md:text-[96px] md:leading-[90px] md:tracking-[-2px] xl:text-[110px] xl:leading-[102px]">
-              Architectural
-              <span className="block italic text-[#4a4a4a]">Integrity</span>
-              <span className="block italic">for Data.</span>
+              Collect private
+              <span className="block italic text-[#4a4a4a]">responses.</span>
+              <span className="block italic">Ask AI anything.</span>
             </h1>
             <p className="mt-6 max-w-[560px] text-[18px] font-light leading-[28px] text-[#4a4a4a] md:text-[20px] md:leading-[32.5px]">
-              End-to-end encrypted collection frameworks. Stripped of vanity, optimized for absolute structural security.
+              Build forms that encrypt sensitive answers automatically, then summarize feedback and spot trends in plain English — without leaking private fields to AI.
             </p>
             <div className="mt-8 flex flex-wrap gap-4 pt-2">
               <Link
                 to="/app/forms/new"
                 className="border border-[#1a1a1a] bg-[#1a1a1a] px-[33px] py-[17px] text-[12px] font-semibold uppercase tracking-[1.2px] text-[#f5f5f0] hover:bg-[#333] transition-colors"
               >
-                Initialize Project
+                Create a Form
               </Link>
               <Link
                 to="/app"
                 className="border border-[#1a1a1a] px-[33px] py-[17px] text-[12px] font-semibold uppercase tracking-[1.2px] hover:bg-[#1a1a1a]/5 transition-colors"
               >
-                Terminal Sync
+                Open Dashboard
               </Link>
             </div>
           </div>
@@ -86,17 +75,20 @@ const Landing = () => {
               <img
                 src="/hero_schema_blueprint.jpg"
                 alt="RAG Ingestion and Vector Storage Technical Schema"
-                className="w-full grayscale contrast-[1.08] transition-all duration-700 hover:grayscale-0 hover:contrast-100"
+                width={580}
+                height={380}
+                loading="eager"
+                className="w-full aspect-[4/3] object-cover grayscale contrast-[1.08] transition-all duration-700 hover:grayscale-0 hover:contrast-100"
               />
             </div>
 
-            <div className="mt-3.5 flex items-center justify-between border-t border-[#1a1a1a] pt-3 px-1 font-mono-lite text-[9px] uppercase tracking-[1.2px] text-[#4a4a4a]">
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1a1a1a] pt-3 px-1 font-mono-lite text-[10px] uppercase tracking-[1.2px] text-[#4a4a4a]">
               <div className="flex flex-wrap gap-x-5 gap-y-1">
                 <span>[01] AES-256 Encrypted</span>
                 <span>[02] Per-Field Privacy</span>
-                <span>[03] Gemini Vector RAG</span>
+                <span>[03] AI Search &amp; Chat</span>
               </div>
-              <span className="shrink-0 font-semibold text-[#1a1a1a]">SYS_CORE_V4.0 // ACTIVE</span>
+              <span className="shrink-0 font-semibold text-[#1a1a1a]">CIPHERFORM</span>
             </div>
           </div>
         </div>
@@ -106,8 +98,8 @@ const Landing = () => {
         <div className="mx-auto max-w-[1400px] border border-[#1a1a1a] bg-[#f5f5f0] p-10">
           <div className="flex items-end justify-between border-b border-[#1a1a1a] pb-6">
             <div>
-              <div className="text-[10px] uppercase tracking-[1px]">Workspace / Editor</div>
-              <h2 className="font-crimson text-[30px] italic tracking-[-0.6px]">Structural Configuration</h2>
+              <div className="text-[10px] uppercase tracking-[1px]">Form Builder Preview</div>
+              <h2 className="font-crimson text-[30px] italic tracking-[-0.6px]">Set privacy for every question</h2>
             </div>
             <div className="flex gap-2">
               <span className="h-2 w-2 border border-[#1a1a1a]" />
@@ -118,42 +110,42 @@ const Landing = () => {
           <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_420px]">
             <div className="space-y-4">
               <div>
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-[1px]">Frame Identification</div>
+                <div className="mb-2 text-[10px] font-semibold uppercase tracking-[1px]">Form Name</div>
                 <div className="border border-[#1a1a1a] px-4 py-3 font-crimson text-[18px] italic">
-                  Initialize your first form
+                  Customer Feedback Survey
                 </div>
               </div>
               <div>
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-[1px]">Encryption Layer</div>
-                <div className="border border-[#1a1a1a] px-4 py-3 text-[14px]">Respondent-only (Locked)</div>
+                <div className="mb-2 text-[10px] font-semibold uppercase tracking-[1px]">Storage Security</div>
+                <div className="border border-[#1a1a1a] px-4 py-3 text-[14px]">AES-256 Encrypted (Default)</div>
               </div>
               <Link
                 to="/app/forms/new"
                 className="flex w-full items-center justify-center border border-dashed border-[#1a1a1a] py-10 text-[10px] font-semibold uppercase tracking-[1px]"
               >
-                Append Component
+                + Add Question
               </Link>
             </div>
 
-            <div className="border-l border-[#1a1a1a] pl-8">
-              <div className="mb-5 text-[10px] font-semibold uppercase tracking-[1px]">Live Structural Analysis</div>
+            <div className="border-t border-[#1a1a1a] pt-8 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-8">
+              <div className="mb-5 text-[10px] font-semibold uppercase tracking-[1px]">Privacy Overview</div>
               <div className="space-y-5">
                 <div>
-                  <div className="mb-2 text-[9px] uppercase tracking-[1px]">Structures</div>
+                  <div className="mb-2 text-[9px] uppercase tracking-[1px]">Responses Encrypted</div>
                   <div className="h-4 w-full bg-[#1a1a1a]" />
                 </div>
                 <div>
-                  <div className="mb-2 text-[9px] uppercase tracking-[1px]">Response Throughput</div>
+                  <div className="mb-2 text-[9px] uppercase tracking-[1px]">Safe Fields Shared with AI</div>
                   <div className="h-4 w-[60%] bg-[#4a4a4a]" />
                 </div>
                 <div className="border border-[#1a1a1a] px-4 py-3 text-[12px]">
-                  Live admin metrics are available inside dashboard.
+                  See live response counts and drafts in your dashboard.
                 </div>
                 <div className="border border-[#1a1a1a] px-4 py-3 text-[12px]">
-                  Open `/app` to access secure analytics.
+                  Ask plain-English questions and get answers that cite specific responses.
                 </div>
                 <div className="border border-[#1a1a1a] bg-[#1a1a1a]/20 px-6 py-4 text-center text-[12px] font-semibold uppercase tracking-[1.2px]">
-                  Deploy Framework
+                  Publish Form
                 </div>
               </div>
             </div>
@@ -174,35 +166,38 @@ const Landing = () => {
                 <img
                   src="/analysis_schema_blueprint.jpg"
                   alt="Retrieval-Augmented Generation & Vector Synthesis Schema"
-                  className="w-full opacity-90 grayscale transition-all duration-700 hover:opacity-100 hover:grayscale-0"
+                  width={540}
+                  height={360}
+                  loading="lazy"
+                  className="w-full aspect-[3/2] object-cover opacity-90 grayscale transition-all duration-700 hover:opacity-100 hover:grayscale-0"
                 />
               </div>
               
-              <div className="mt-3.5 flex items-center justify-between border-t border-white/20 pt-3 px-1 font-mono-lite text-[9px] uppercase tracking-[1.2px] text-white/50">
-                <span>[PROT_RAG_V3]</span>
-                <span>SECURE SEMANTIC SYNTHESIS</span>
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/20 pt-3 px-1 font-mono-lite text-[10px] uppercase tracking-[1.2px] text-[#b3b3b3]">
+                <span>AI SEARCH &amp; CHAT</span>
+                <span>CITED ANSWERS FROM YOUR DATA</span>
               </div>
             </div>
 
             <div className="order-1 space-y-6 lg:order-2">
-              <div className="inline-flex border border-white/20 px-[13px] py-[5px] text-[10px] font-semibold uppercase tracking-[1.5px] text-white/60">
-                Analysis Engine
+              <div className="inline-flex border border-white/30 px-[13px] py-[5px] text-[10px] font-semibold uppercase tracking-[1.5px] text-[#d4d4d4]">
+                AI Analytics
               </div>
-              <h2 className="font-crimson text-[48px] leading-tight italic tracking-[-1px] md:text-[64px]">
-                Semantic Retrieval Protocol
+              <h2 className="font-crimson text-[40px] sm:text-[48px] leading-tight italic tracking-[-1px] md:text-[64px]">
+                Ask questions in plain English
               </h2>
-              <p className="text-[16px] font-light leading-[26px] text-white/70">
-                CipherForm leverages Gemini Embeddings to index and query your datasets. Response payloads are partitioned, vectorized, and parsed inside isolated memory perimeters. 
+              <p className="text-[16px] font-light leading-[26px] text-[#d4d4d4]">
+                CipherForm indexes only the fields you approve for AI analysis. Private fields stay completely hidden, while emails, phone numbers, and IDs can be automatically redacted or reduced to safe metadata.
               </p>
-              <div className="border-l-2 border-[#f5f5f0] pl-6 py-1 text-[14px] italic text-white/60">
-                "Compile complex, multi-variable insights in natural language without exposing raw database records to the querying terminal."
+              <div className="border-l-2 border-[#f5f5f0] pl-6 py-1 text-[14px] italic text-[#c9c9c9]">
+                &ldquo;Turn hundreds of open-ended form responses into clear summaries and cited answers in seconds.&rdquo;
               </div>
               <div className="pt-4">
                 <Link
                   to="/app"
-                  className="inline-flex border border-white px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] text-white hover:bg-white hover:text-[#1a1a1a] transition-all"
+                  className="inline-flex border border-white px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[2px] text-white hover:bg-white hover:text-[#1a1a1a] transition-all focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  Inspect Synthesis Engine
+                  Try AI Analytics
                 </Link>
               </div>
             </div>
@@ -212,21 +207,21 @@ const Landing = () => {
 
       <section id="pillars" className="border-b border-[#1a1a1a] px-8 py-24">
         <div className="mx-auto max-w-[1400px]">
-          <h2 className="font-crimson text-[72px] italic tracking-[-1.44px]">Foundational Pillars</h2>
+          <h2 className="font-crimson text-[44px] sm:text-[56px] md:text-[72px] italic tracking-[-1.44px] leading-tight">How It Works</h2>
           <div className="mt-4 h-px w-32 bg-[#1a1a1a]" />
           <div className="mt-10 grid grid-cols-1 border-l border-t border-[#1a1a1a] md:grid-cols-3">
             {[
               {
-                title: "AES-256 Encryption",
-                body: "Authenticated GCM encryption at rest. Raw submission data is encrypted before saving to the database.",
+                title: "Encrypted Storage",
+                body: "Every response is encrypted with AES-256-GCM before it is saved to the database.",
               },
               {
-                title: "Precision Builder",
-                body: "A practical form builder where every field type has purpose-driven validation and structure.",
+                title: "Simple Form Builder",
+                body: "Add text, dropdowns, dates, emails, phone numbers, and sections with built-in validation and saved drafts.",
               },
               {
-                title: "Isolated Analysis",
-                body: "Analyze responses in your own admin environment without exposing sensitive identifiers.",
+                title: "Private AI Analysis",
+                body: "Control what AI sees for every field: full text, redacted text, summary info only, or nothing at all.",
               },
             ].map((pillar) => (
               <div key={pillar.title} className="border-b border-r border-[#1a1a1a] p-12">
@@ -240,20 +235,20 @@ const Landing = () => {
 
       <section id="security" className="bg-[#1a1a1a] px-8 py-24 text-[#f5f5f0]">
         <div className="mx-auto max-w-[1400px] text-center">
-          <h2 className="font-crimson text-[72px] italic tracking-[-1.44px] md:text-[96px] md:tracking-[-1.92px]">Commit to the Protocol.</h2>
-          <p className="mx-auto mt-6 max-w-[672px] text-[20px] font-light leading-[28px] opacity-70">
-            Secure the perimeter of your data collection today. No vanity, just pure architectural security.
+          <h2 className="font-crimson text-[44px] sm:text-[64px] md:text-[84px] xl:text-[96px] italic tracking-[-1.44px] md:tracking-[-1.92px] leading-none">Ready to build securely?</h2>
+          <p className="mx-auto mt-6 max-w-[672px] text-[18px] sm:text-[20px] font-light leading-[28px] text-[#d4d4d4]">
+            Create your first encrypted form in minutes and get clear, cited answers from every response.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-6 pt-4">
             <Link
               to="/app/forms/new"
-              className="border border-[#f5f5f0] bg-[#f5f5f0] px-[49px] py-[21px] text-[10px] font-semibold uppercase tracking-[1px] text-[#1a1a1a]"
+              className="border border-[#f5f5f0] bg-[#f5f5f0] px-8 sm:px-[49px] py-4 sm:py-[21px] text-[10px] font-semibold uppercase tracking-[1px] text-[#1a1a1a] hover:bg-white transition-colors"
             >
-              Begin Initialization
+              Create a Form
             </Link>
             <Link
               to="/app"
-              className="border border-[#f5f5f0] px-[49px] py-[21px] text-[10px] font-semibold uppercase tracking-[1px]"
+              className="border border-[#f5f5f0] px-8 sm:px-[49px] py-4 sm:py-[21px] text-[10px] font-semibold uppercase tracking-[1px] hover:bg-white/10 transition-colors"
             >
               Open Dashboard
             </Link>
@@ -267,32 +262,32 @@ const Landing = () => {
             <div>
               <div className="font-crimson text-[30px] uppercase">CipherForm</div>
               <p className="mt-6 max-w-[384px] text-[14px] font-light leading-[22.75px] text-[#4a4a4a]">
-                The architectural standard for encrypted data collection. Built for teams that prioritize structural integrity.
+                Privacy-first forms with built-in AES-256 encryption and conversational AI analytics.
               </p>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[1px]">System</div>
+              <div className="text-[10px] font-semibold uppercase tracking-[1px]">Workspace</div>
               <div className="mt-6 space-y-4 text-[11px] font-semibold uppercase tracking-[0.55px]">
                 <Link className="block" to="/app">Dashboard</Link>
-                <Link className="block" to="/app/forms/new">Form Builder</Link>
-                <Link className="block" to="/app/forms/new">Public Intake Path</Link>
+                <Link className="block" to="/app/forms/new">Create a Form</Link>
+                <Link className="block" to="/app">AI Analytics</Link>
               </div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[1px]">Company</div>
+              <div className="text-[10px] font-semibold uppercase tracking-[1px]">Learn</div>
               <div className="mt-6 space-y-4 text-[11px] font-semibold uppercase tracking-[0.55px]">
                 <a className="block" href="#security">Security</a>
-                <a className="block" href="#pillars">Architecture</a>
-                <a className="block" href="#product">Product</a>
+                <a className="block" href="#pillars">How It Works</a>
+                <a className="block" href="#product">Overview</a>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-12 text-[10px] font-semibold uppercase tracking-[1px] text-[#4a4a4a]">
-            <div>© 2026 CipherForm Protocol. All rights reserved.</div>
+            <div>© 2026 CipherForm. All rights reserved.</div>
             <div className="flex gap-12">
-              <span>AES-256-GCM Protection</span>
-              <span>Architectural Grade</span>
+              <span>AES-256-GCM Encryption</span>
+              <span>Privacy-First AI</span>
             </div>
           </div>
         </div>
